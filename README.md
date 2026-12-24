@@ -133,3 +133,7 @@ The tool transforms complex parentheses expressions using boolean algebra for op
 - [Clinical Table Search Service](https://clinicaltables.nlm.nih.gov/)
 - [Healthcare Terminology Standards](https://www.nlm.nih.gov/research/umls/)
 - [FHIR Terminology Services](https://hl7.org/fhir/terminology-service.html)
+
+## Local development
+
+Use Node.js 26 or later. Run `npm ci`, then `npm test` to build and exercise the server offline over MCP stdio. Start it with `npm start`.

@@ -8,10 +8,11 @@
     "codes-mcp-server": "build/index.js"
   },
   "scripts": {
-    "build": "tsc",
-    "start": "node -r dotenv/config build/index.js",
+    "build": "tsc && chmod +x build/index.js",
+    "start": "node build/index.js",
     "dev": "tsc --watch",
-    "clean": "rm -rf build"
+    "clean": "rm -rf build",
+    "test": "npm run build && node --test"
   },
   "keywords": [
     "mcp",
@@ -40,15 +41,15 @@
   },
   "homepage": "https://github.com/openpharma-org/codes-mcp-server#readme",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.25.1",
-    "dotenv": "^16.4.5"
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "dotenv": "^18.0.10"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2",
-    "typescript": "^5.7.2"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=26.0.0"
   },
   "files": [
     "build",

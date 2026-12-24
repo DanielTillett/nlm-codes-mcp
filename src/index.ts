@@ -1,22 +1,11 @@
 #!/usr/bin/env node
 
-import 'dotenv/config';
+import { config as loadEnv } from 'dotenv';
 import { loadConfig, validateConfig } from './utils/config.js';
 import { createLogger } from './utils/logger.js';
 import { startStdioServer } from './transports/stdio.js';
 import { startSseServer } from './transports/sse.js';
 import { startHttpServer } from './transports/http.js';
-
-// Global error handlers to prevent crashes
-process.on('uncaughtException', error => {
-  console.error('Uncaught Exception:', error);
-  // Don't exit - let the server continue running
-});
-
-process.on('unhandledRejection', (reason, promise) => {
-  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
-  // Don't exit - let the server continue running
-});
 
 // Handle CLI help
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
@@ -78,6 +67,7 @@ if (process.argv.includes('--version') || process.argv.includes('-v')) {
 }
 
 async function main() {
+  loadEnv({ quiet: true });
   const config = loadConfig();
 
   // Validate configuration before proceeding
@@ -131,4 +121,7 @@ async function main() {
   }
 }
 
-main();
+main().catch(error => {
+  console.error('Server startup failed:', error);
+  process.exitCode = 1;
+});

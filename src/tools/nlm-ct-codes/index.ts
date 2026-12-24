@@ -42,7 +42,7 @@ export const definition: ToolDefinition = {
           "The search string to find matches. For ICD-10-CM: use medical terms (e.g., 'hypertension', 'pneumonia') or code patterns (e.g., 'S72' for femur fractures, 'E11' for diabetes). For ICD-11: use medical terms (e.g., 'heart', 'blood', 'pneumonia') or ICD-11 codes (e.g., '1B12.0', 'QB25'). For HCPCS: use procedure/equipment terms (e.g., 'glucose', 'wheelchair'). For NPI Organizations: use organization names, specialties, or NPI numbers (e.g., 'MAYO CLINIC', 'cardiology', '1234567890'). For NPI Individuals: use provider names, specialties, or NPI numbers (e.g., 'john smith', 'cardiologist', '1234567890'). For HPO Vocabulary: use phenotype terms (e.g., 'blood pressure', 'seizure', 'intellectual disability'). For Conditions: use medical condition names (e.g., 'gastroenteritis', 'diabetes', 'hypertension'). For RxTerms: use drug names (e.g., 'arava', 'articaine', 'lisinopril'). For LOINC Questions: use question/form terms (e.g., 'walk', 'blood pressure', 'vital signs') or LOINC codes (e.g., '45593-1'). For NCBI Genes: use gene symbols (e.g., 'BRCA1', 'TP53', 'MTX'), gene names, or descriptions. For Major Surgeries and Implants: use surgical procedure names (e.g., 'gastrostomy', 'bypass', 'implant', 'gastrectomy'). Multiple words use implicit AND logic.",
       },
       maxList: {
-        type: 'number',
+        type: 'integer',
         description: 'Maximum number of results to return (1-500). Default is 7.',
         minimum: 1,
         maximum: 500,
@@ -69,19 +69,17 @@ export const definition: ToolDefinition = {
           "Optional additional query string to further constrain results. Supports Elasticsearch query syntax with advanced boolean expressions. The tool automatically handles complex parentheses grouping and transforms them for optimal API compatibility. Examples: Simple filtering: 'addr_practice.state:CA' or 'obsolete:false'. Boolean expressions: 'gender:F AND addr_practice.state:CA'. Complex queries with parentheses: 'addr_practice.state:CA AND (addr_practice.city:\"Los Angeles\" OR addr_practice.city:\"San Francisco\")' or 'hospital OR medical AND (addr_practice.state:CA OR addr_practice.state:NY)'. For HCPCS: 'is_noc:false' (exclude generic codes), 'obsolete:false' (active codes only). For NPI Organizations and Individuals: 'addr_practice.state:CA' (California providers), 'provider_type:Physician*' (physician specialties), 'gender:M' (male individuals only). For ICD-10-CM: use for advanced pattern matching. For ICD-11: 'type:stem' (stem codes only), 'type:extension' (extension codes only), 'chapter:1' (specific chapter), or any field-based filtering. For HPO Vocabulary: 'is_obsolete:false' (active terms only), 'id:HP\\:000*' (specific HPO ID patterns), or any field-based filtering. For Conditions: 'term_icd9_code:558*' (specific ICD-9 code patterns), 'icd10cm_codes:*E11*' (ICD-10 code filtering), or any field-based filtering. For RxTerms: use for drug name or route filtering, or any field-based filtering. For LOINC Questions: 'isCopyrighted:false' (exclude copyrighted items), 'datatype:CNE' (list questions only), 'COMPONENT:*pressure*' (component filtering), or field-based filtering. For NCBI Genes: 'chromosome:1' (specific chromosome), 'type_of_gene:protein-coding' (gene type filtering), 'Symbol:BRCA*' (symbol patterns), or any field-based filtering. For Major Surgeries and Implants: 'term_icd9_code:*' (procedures with ICD-9 codes), 'primary_name:*bypass*' (specific procedure patterns), or any field-based filtering.",
       },
       offset: {
-        type: 'number',
+        type: 'integer',
         description:
           'Starting result number for pagination (0-based). Use with maxList to paginate through large result sets (e.g., S72 codes have 2,466+ results). Default is 0.',
         minimum: 0,
         default: 0,
       },
       count: {
-        type: 'number',
-        description:
-          'For HCPCS, NPI Organizations, NPI Individuals, HPO Vocabulary, Conditions, and RxTerms: Page size for pagination (1-500). Use with offset for large result sets (e.g., 325 wheelchair codes, thousands of providers by specialty, thousands of HPO phenotype terms, 2,400+ medical conditions, thousands of drug terms). Different from maxList which limits total results returned. Default is 7.',
+        type: 'integer',
+        description: 'Page size. Overrides maxList if both are supplied.',
         minimum: 1,
         maximum: 500,
-        default: 7,
       },
     },
     required: ['method', 'terms'],
@@ -1324,6 +1322,30 @@ export const handler: ToolHandler = async (args: any) => {
       'The "method" parameter must be one of: "icd-10-cm", "icd-11", "hcpcs-LII", "npi-organizations", "npi-individuals", "hpo-vocabulary", "conditions", "rx-terms", "loinc-questions", "ncbi-genes", or "major-surgeries-implants"'
     );
   }
+
+  if (typeof args.terms !== 'string' || !args.terms.trim()) {
+    throw new Error('Non-empty terms are required');
+  }
+  for (const value of [args.count, args.maxList]) {
+    if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 500)) {
+      throw new Error('count and maxList must be integers from 1 to 500');
+    }
+  }
+  const size = args.count ?? args.maxList ?? 7;
+  const offset = args.offset ?? 0;
+  if (!Number.isInteger(offset) || offset < 0 || offset + size > 7500) {
+    throw new Error('offset must be a non-negative integer and offset + page size cannot exceed 7500');
+  }
+
+  // Some tables use the short Clinical Tables field names internally.
+  const searchFields = args.searchFields ?? args.sf;
+  const displayFields = args.displayFields ?? args.df;
+  const additionalQuery = args.additionalQuery ?? args.q;
+  args = {
+    ...args, terms: args.terms.trim(), count: size, maxList: size, offset,
+    searchFields, sf: searchFields, displayFields, df: displayFields,
+    additionalQuery, q: additionalQuery, extraFields: args.extraFields ?? args.ef,
+  };
 
   // Route to the appropriate method implementation
   switch (args.method) {

@@ -22,7 +22,7 @@ export async function searchIcd10Cm(args: IcdMethodArgs): Promise<SearchResponse
   // Build API URL
   const params = new URLSearchParams({
     terms,
-    maxList: maxList.toString(),
+    count: maxList.toString(),
     sf: searchFields,
     df: displayFields,
     cf: 'code',
@@ -49,22 +49,11 @@ export async function searchIcd10Cm(args: IcdMethodArgs): Promise<SearchResponse
         const code = codes[i];
         const displayArray = displayStrings[i];
 
-        if (Array.isArray(displayArray) && displayArray.length >= 2) {
-          results.push({
-            code: displayArray[0], // First element is the code
-            name: displayArray[1], // Second element is the name
-          });
-        } else if (Array.isArray(displayArray) && displayArray.length === 1) {
-          results.push({
-            code: code,
-            name: displayArray[0],
-          });
-        } else {
-          results.push({
-            code: code,
-            name: code, // Fallback if no description available
-          });
-        }
+        const nameIndex = displayFields.split(',').map(field => field.trim()).indexOf('name');
+        results.push({
+          code,
+          name: Array.isArray(displayArray) ? displayArray[nameIndex] ?? code : displayArray ?? code,
+        });
       }
     }
 
