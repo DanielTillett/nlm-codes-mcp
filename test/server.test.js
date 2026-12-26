@@ -45,3 +45,35 @@ test('rejects invalid input and inconsistent upstream rows', async () => {
 test('does not advertise more results after an incomplete page', async () => {
   await assert.rejects(call('icd-10-cm', { terms: 'incomplete' }), /Incomplete NLM/);
 });
+
+const npiMethods = ['npi-individuals', 'npi-organizations'];
+const npiRow = { code: '1000000001', npi: '1000000001', fullName: '', providerType: '', practiceAddress: '' };
+
+test('maps NPI display columns by name in any order', async () => {
+  const complete = { ...npiRow, fullName: 'Example', providerType: 'Specialty', practiceAddress: '1 Test St' };
+  const cases = [
+    [{}, complete],
+    [{ displayFields: 'NPI,provider_type,name.full,addr_practice.full' }, complete],
+    [{ df: 'addr_practice.full, name.full, provider_type, NPI' }, complete],
+    [{ displayFields: 'provider_type,NPI' }, { ...npiRow, providerType: 'Specialty' }],
+    [{ displayFields: 'name.full' }, { ...npiRow, fullName: 'Example' }],
+    [{ displayFields: 'gender,name.full' }, { ...npiRow, fullName: 'Example' }],
+  ];
+  for (const method of npiMethods) {
+    for (const [fields, expected] of cases) {
+      const page = await call(method, { terms: 'example', count: 3, offset: 2, ...fields });
+      assert.deepEqual(page.results, [expected], method + ' ' + JSON.stringify(fields));
+    }
+  }
+});
+
+test('keeps NPI extra fields under their existing keys', async () => {
+  for (const method of npiMethods) {
+    const page = await call(method, { terms: 'example', count: 3, offset: 2,
+      displayFields: 'name.full', extraFields: 'gender,name.last,addr_practice.city,licenses,misc.is_org_subpart' });
+    assert.deepEqual(page.results, [{
+      ...npiRow, fullName: 'Example', lastName: 'Last', licenses: [{ number: 'L1' }], isOrgSubpart: false,
+      ...(method === 'npi-individuals' ? { gender: 'F' } : {}),
+    }]);
+  }
+});
