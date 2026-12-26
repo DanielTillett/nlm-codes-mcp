@@ -47,5 +47,7 @@ export async function makeApiRequest(url: string): Promise<any> {
     throw new Error('Invalid API response format');
   }
 
+  const offset = Number(new URL(url).searchParams.get('offset') || 0);
+  if (offset < data[0] && !data[1].length) throw new Error('Incomplete NLM result page');
   return data;
 }

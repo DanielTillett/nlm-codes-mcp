@@ -41,3 +41,7 @@ test('rejects invalid input and inconsistent upstream rows', async () => {
   await assert.rejects(call('conditions', { terms: 'x', offset: 7499 }), /offset/);
   await assert.rejects(call('conditions', { terms: 'bad' }), /Invalid API response/);
 });
+
+test('does not advertise more results after an incomplete page', async () => {
+  await assert.rejects(call('icd-10-cm', { terms: 'incomplete' }), /Incomplete NLM/);
+});
