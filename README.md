@@ -1,6 +1,70 @@
-# Unofficial NLM Codes MCP Server
+# Unofficial NLM Clinical Tables MCP server
 
-An MCP server providing access to clinical table search services and medical coding systems. This server enables AI assistants to query various clinical data tables including ICD codes, LOINC, HCPCS, medication databases, and other healthcare terminology systems through the National Library of Medicine's Clinical Tables API.
+Look up clinical codes and names in National Library of Medicine tables.
+
+Choose the method for the coding system that you need. Keep the code and display name together.
+
+## Connect a client
+
+Use Node.js 26 or later. Run these commands in the repository directory.
+
+```sh
+npm ci
+npm test
+```
+
+Replace `/absolute/path/to` with the directory that contains your checkout. Add this entry to your client’s Model Context Protocol (MCP) configuration. The client starts the server over standard input and output.
+
+```json
+{
+  "mcpServers": {
+    "nlm": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/nlm-codes-mcp/build/index.js"
+      ]
+    }
+  }
+}
+```
+
+## Try a request
+
+Select `nlm_ct_codes` in your MCP client. Pass this JSON as the tool arguments.
+
+```json
+{
+  "method": "icd-10-cm",
+  "terms": "migraine",
+  "maxList": 1
+}
+```
+
+## Use with BioClaw
+
+Set `NLM_MCP_SERVER_PATH` in BioClaw’s `.env` to the absolute path of this checkout. Run `npm run test:literature` from BioClaw to check the [whole suite](https://github.com/DanielTillett/bioclaw/blob/main/docs/servers.md). Prepare the other servers in the suite first.
+
+## Operation reference
+
+The server exposes 1 tool and 11 operations.
+
+### `nlm_ct_codes`
+
+Pass one of these values in `method`. Use `tools/list` to check the input schema. Each row shows the other fields in one example request. A dash means the example used only `method`.
+
+| Method | Example fields |
+| --- | --- |
+| `icd-10-cm` | `terms`, `maxList` |
+| `icd-11` | `terms`, `maxList` |
+| `hcpcs-LII` | `terms`, `maxList` |
+| `npi-organizations` | `terms`, `maxList` |
+| `npi-individuals` | `terms`, `maxList` |
+| `hpo-vocabulary` | `terms`, `maxList` |
+| `conditions` | `terms`, `maxList` |
+| `rx-terms` | `terms`, `maxList` |
+| `loinc-questions` | `terms`, `maxList` |
+| `ncbi-genes` | `terms`, `maxList` |
+| `major-surgeries-implants` | `terms`, `maxList` |
 
 ## Supported Clinical Data Sources
 
@@ -29,18 +93,6 @@ This server provides a unified tool to search and access various clinical coding
 ### Genomics & Genetics
 - **NCBI Genes** - Human gene information from NCBI's Gene dataset
 
-## Usage
-
-   ```json
-   {
-  "codes-mcp-server": {
-      "command": "node",
-      "args": ["/path/to/codes-mcp-server/build/index.js"],
-      "env": {}
-     }
-   }
-   ```
-
 ## Available Tool
 
 ### Unified Clinical Search Tool: `nlm_ct_codes`
@@ -62,7 +114,7 @@ This server provides **one unified tool** that handles all clinical data searche
 
 // Search for healthcare providers in California
 {
-  "method": "npi-organizations", 
+  "method": "npi-organizations",
   "terms": "cardiology",
   "additionalQuery": "addr_practice.state:CA",
   "maxList": 5
@@ -98,7 +150,7 @@ The `additionalQuery` parameter supports sophisticated boolean expressions with 
 - `"cardiology OR neurology"` - OR operations
 
 **Complex Parentheses Grouping** (automatically optimized):
-- `"addr_practice.state:CA AND (addr_practice.city:\"Los Angeles\" OR addr_practice.city:\"San Francisco\")"` 
+- `"addr_practice.state:CA AND (addr_practice.city:\"Los Angeles\" OR addr_practice.city:\"San Francisco\")"`
 - `"hospital OR medical AND (addr_practice.state:CA OR addr_practice.state:NY)"`
 - `"(provider_type:Physician* OR provider_type:Nurse*) AND addr_practice.state:TX"`
 
@@ -133,7 +185,3 @@ The tool transforms complex parentheses expressions using boolean algebra for op
 - [Clinical Table Search Service](https://clinicaltables.nlm.nih.gov/)
 - [Healthcare Terminology Standards](https://www.nlm.nih.gov/research/umls/)
 - [FHIR Terminology Services](https://hl7.org/fhir/terminology-service.html)
-
-## Local development
-
-Use Node.js 26 or later. Run `npm ci`, then `npm test` to build and exercise the server offline over MCP stdio. Start it with `npm start`.
